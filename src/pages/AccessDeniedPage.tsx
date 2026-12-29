@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ShieldAlert, ArrowLeft, Home } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -6,10 +7,26 @@ import { ROLE_LABELS, roleHomePath } from '../types/hms';
 export function AccessDeniedPage({ requiredRoles }: { requiredRoles: string[] }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const [secondsLeft, setSecondsLeft] = useState(3);
+
+  useEffect(() => {
+    if (!user) return;
+    const target = roleHomePath(user.role);
+    const interval = window.setInterval(() => {
+      setSecondsLeft((prev) => (prev > 1 ? prev - 1 : 0));
+    }, 1000);
+    const timer = window.setTimeout(() => {
+      navigate(target, { replace: true });
+    }, 3000);
+    return () => {
+      window.clearInterval(interval);
+      window.clearTimeout(timer);
+    };
+  }, [user, navigate]);
 
   const handleSwitchAccount = async () => {
     await logout();
-    navigate('/login');
+    navigate('/login', { replace: true });
   };
 
   return (
@@ -32,10 +49,17 @@ export function AccessDeniedPage({ requiredRoles }: { requiredRoles: string[] })
           )}
         </p>
 
+        {user && (
+          <p className="mt-3 text-xs font-medium text-slate-500">
+            Redirecting to your {ROLE_LABELS[user.role]} dashboard in {secondsLeft}s...
+          </p>
+        )}
+
         <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3">
           {user && (
             <Link
               to={roleHomePath(user.role)}
+              replace
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold text-white bg-[#0B4F8C] rounded-lg hover:bg-[#093E70] transition-colors"
             >
               <ArrowLeft className="w-4 h-4" />

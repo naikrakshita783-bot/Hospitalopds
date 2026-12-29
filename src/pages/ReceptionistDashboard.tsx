@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Route, Routes, Link } from 'react-router-dom';
+import { Route, Routes, Link, Navigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Ticket,
   CalendarDays,
   Users,
   Receipt,
-  FileBarChart,
 } from 'lucide-react';
 import { DashboardLayout, type SidebarItem } from '../components/layout/DashboardLayout';
 import { KpiCard } from '../components/ui/Common';
@@ -14,7 +13,6 @@ import { OpdTokensModule } from '../components/modules/OpdTokensModule';
 import { AppointmentsModule } from '../components/modules/AppointmentsModule';
 import { PatientsModule } from '../components/modules/PatientsModule';
 import { BillingModule } from '../components/modules/BillingModule';
-import { ReportsModule } from '../components/modules/ReportsModule';
 import type { Appointment, Bill, OpdToken, Patient } from '../types/hms';
 import { formatCurrency, getTodayISO } from '../types/hms';
 import { apiRequest } from '../utils/api';
@@ -25,7 +23,6 @@ const RECEPTION_NAV: SidebarItem[] = [
   { to: '/receptionist/appointments', label: 'Appointments', icon: <CalendarDays className="w-4 h-4" /> },
   { to: '/receptionist/patients', label: 'Patients', icon: <Users className="w-4 h-4" /> },
   { to: '/receptionist/billing', label: 'Billing', icon: <Receipt className="w-4 h-4" /> },
-  { to: '/receptionist/reports', label: 'Reports', icon: <FileBarChart className="w-4 h-4" /> },
 ];
 
 function ReceptionOverview() {
@@ -132,14 +129,7 @@ export function ReceptionistDashboard() {
           </DashboardLayout>
         }
       />
-      <Route
-        path="reports"
-        element={
-          <DashboardLayout title="Patient Reports" subtitle="Search patient history by name, mobile, or ID" navItems={RECEPTION_NAV}>
-            <ReportsModule />
-          </DashboardLayout>
-        }
-      />
+      <Route path="*" element={<Navigate to="/receptionist" replace />} />
     </Routes>
   );
 }

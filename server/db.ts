@@ -56,7 +56,7 @@ function ensureDemoAccounts(db: DatabaseSync): void {
     { email: 'patient@citycare.com', password: 'patient123', role: 'patient', name: 'Aarav Patel', mobile: '9876543210' },
   ];
   const findStmt = db.prepare('SELECT id FROM users WHERE email = ? COLLATE NOCASE');
-  const updateStmt = db.prepare('UPDATE users SET password_hash = ?, role = ? WHERE id = ?');
+    const updateStmt = db.prepare('UPDATE users SET password_hash = ? WHERE id = ?');
   const insertStmt = db.prepare(
     'INSERT INTO users (email, password_hash, role, full_name, mobile, created_at) VALUES (?, ?, ?, ?, ?, ?)'
   );
@@ -64,7 +64,7 @@ function ensureDemoAccounts(db: DatabaseSync): void {
   for (const d of demoUsers) {
     const existing = findStmt.get(d.email) as { id: number } | undefined;
     if (existing) {
-      updateStmt.run(hashPassword(d.password), d.role, Number(existing.id));
+      updateStmt.run(hashPassword(d.password), Number(existing.id));
     } else {
       insertStmt.run(d.email, hashPassword(d.password), d.role, d.name, d.mobile, now);
     }
@@ -93,6 +93,13 @@ function initSchema(db: DatabaseSync): void {
       mobile TEXT NOT NULL DEFAULT '',
       created_at TEXT NOT NULL
     );
+
+    CREATE TRIGGER IF NOT EXISTS prevent_user_role_change
+      BEFORE UPDATE OF role ON users
+      WHEN NEW.role != OLD.role
+    BEGIN
+      SELECT RAISE(ABORT, 'User role is immutable and cannot be changed.');
+    END;
 
     CREATE TABLE IF NOT EXISTS sessions (
       token TEXT PRIMARY KEY,

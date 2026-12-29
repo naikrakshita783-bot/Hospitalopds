@@ -243,7 +243,7 @@ apiRouter.get('/auth/me', (req: Request, res: Response) => {
 // SHARED AUTHENTICATED READ-ONLY CATALOGS
 // ============================================================
 
-apiRouter.get('/hospital/settings', requireAuth, (_req: Request, res: Response) => {
+apiRouter.get('/hospital/settings', requireAuth, requireRole('admin'), (_req: Request, res: Response) => {
   res.json({ settings: getHospitalSettingsRow() });
 });
 
@@ -1365,7 +1365,7 @@ apiRouter.post('/appointments', requireAuth, requireRole('patient', 'receptionis
   }
 });
 
-apiRouter.patch('/appointments/:id/status', requireAuth, (req: Request, res: Response) => {
+apiRouter.patch('/appointments/:id/status', requireAuth, requireRole('patient', 'doctor', 'receptionist', 'admin'), (req: Request, res: Response) => {
   const id = Number(req.params.id);
   const status = String(req.body?.status ?? '');
   const user = req.authUser!;
@@ -1943,7 +1943,7 @@ apiRouter.delete('/medicines/:id', requireAuth, requireRole('admin'), (req: Requ
 // REPORTS (Search patient by name, mobile, or Patient ID)
 // ============================================================
 
-apiRouter.get('/reports/search', requireAuth, requireRole('admin', 'receptionist'), (req: Request, res: Response) => {
+apiRouter.get('/reports/search', requireAuth, requireRole('admin'), (req: Request, res: Response) => {
   const q = safeStr(req.query.q, 100);
   const db = getDb();
   if (!q) {
