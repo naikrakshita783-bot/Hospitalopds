@@ -1,0 +1,6 @@
+{
+  "name": "City Care Hospital — Management System",
+  "description": "Complete role-based Hospital Management System for City Care Hospital with real SQLite database persistence, authentication, appointments, live OPD token queue, prescriptions, billing, pharmacy, and patient reports.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
