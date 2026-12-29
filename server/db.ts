@@ -13,11 +13,28 @@ export function getTodayISO(): string {
   return `${yyyy}-${mm}-${dd}`;
 }
 
+function resolveDbPath(): string {
+  if (process.env.DATABASE_PATH) {
+    return path.resolve(process.env.DATABASE_PATH);
+  }
+  if (process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    return '/tmp/citycare.db';
+  }
+  return path.resolve('./data/citycare.db');
+}
+
 export function getDb(): DatabaseSync {
   if (dbInstance) return dbInstance;
 
-  const dbPath = path.resolve(process.env.DATABASE_PATH || './data/citycare.db');
-  fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  let dbPath = resolveDbPath();
+  try {
+    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+    // Verify directory is writable (catches read-only serverless bundles)
+    fs.accessSync(path.dirname(dbPath), fs.constants.W_OK);
+  } catch {
+    dbPath = '/tmp/citycare.db';
+    fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+  }
 
   const db = new DatabaseSync(dbPath);
   db.exec('PRAGMA journal_mode = WAL;');
@@ -27,7 +44,31 @@ export function getDb(): DatabaseSync {
   dbInstance = db;
   initSchema(db);
   seedDatabaseIfEmpty(db);
+  ensureDemoAccounts(db);
   return db;
+}
+
+function ensureDemoAccounts(db: DatabaseSync): void {
+  const demoUsers: Array<{ email: string; password: string; role: 'admin' | 'doctor' | 'receptionist' | 'patient'; name: string; mobile: string }> = [
+    { email: 'admin@citycare.com', password: 'admin123', role: 'admin', name: 'Dr. Vikram Menon', mobile: '9845000001' },
+    { email: 'doctor@citycare.com', password: 'doctor123', role: 'doctor', name: 'Dr. Rajesh Sharma', mobile: '9845112201' },
+    { email: 'reception@citycare.com', password: 'reception123', role: 'receptionist', name: 'Priya Nair', mobile: '9845220001' },
+    { email: 'patient@citycare.com', password: 'patient123', role: 'patient', name: 'Aarav Patel', mobile: '9876543210' },
+  ];
+  const findStmt = db.prepare('SELECT id FROM users WHERE email = ? COLLATE NOCASE');
+  const updateStmt = db.prepare('UPDATE users SET password_hash = ?, role = ? WHERE id = ?');
+  const insertStmt = db.prepare(
+    'INSERT INTO users (email, password_hash, role, full_name, mobile, created_at) VALUES (?, ?, ?, ?, ?, ?)'
+  );
+  const now = new Date().toISOString();
+  for (const d of demoUsers) {
+    const existing = findStmt.get(d.email) as { id: number } | undefined;
+    if (existing) {
+      updateStmt.run(hashPassword(d.password), d.role, Number(existing.id));
+    } else {
+      insertStmt.run(d.email, hashPassword(d.password), d.role, d.name, d.mobile, now);
+    }
+  }
 }
 
 function initSchema(db: DatabaseSync): void {
@@ -255,14 +296,14 @@ function seedDatabaseIfEmpty(db: DatabaseSync): void {
     const insertUser = db.prepare(
       'INSERT INTO users (email, password_hash, role, full_name, mobile, created_at) VALUES (?, ?, ?, ?, ?, ?)'
     );
-    insertUser.run('admin@citycare.com', hashPassword('Admin@123'), 'admin', 'Dr. Vikram Menon', '9845000001', now);
+    insertUser.run('admin@citycare.com', hashPassword('admin123'), 'admin', 'Dr. Vikram Menon', '9845000001', now);
 
     // 4. Doctors (first one is the demo Doctor account)
     const doctorsData = [
       {
         name: 'Dr. Rajesh Sharma',
         email: 'doctor@citycare.com',
-        password: 'Doctor@123',
+        password: 'doctor123',
         dept: 'Cardiology',
         qualification: 'MBBS, MD, DM (Cardiology)',
         exp: 16,
@@ -387,8 +428,8 @@ function seedDatabaseIfEmpty(db: DatabaseSync): void {
 
     // 5. Receptionists (first one is the demo Receptionist account)
     const receptionistsData = [
-      ['Priya Nair', 'reception@citycare.com', 'Recept@123', '9845220001', 'Morning (8 AM - 4 PM)', 'Active'],
-      ['Karthik Gowda', 'karthik.desk@citycare.com', 'Recept@123', '9845220002', 'Evening (2 PM - 10 PM)', 'Active'],
+      ['Priya Nair', 'reception@citycare.com', 'reception123', '9845220001', 'Morning (8 AM - 4 PM)', 'Active'],
+      ['Karthik Gowda', 'karthik.desk@citycare.com', 'reception123', '9845220002', 'Evening (2 PM - 10 PM)', 'Active'],
     ] as const;
 
     const insertReceptionist = db.prepare(
@@ -403,7 +444,7 @@ function seedDatabaseIfEmpty(db: DatabaseSync): void {
     // 6. Patients (first one is the demo Patient account)
     const patientUserRes = insertUser.run(
       'patient@citycare.com',
-      hashPassword('Patient@123'),
+      hashPassword('patient123'),
       'patient',
       'Aarav Patel',
       '9876543210',

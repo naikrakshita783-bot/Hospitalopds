@@ -143,7 +143,7 @@ apiRouter.post('/auth/login', (req: Request, res: Response) => {
     | undefined;
 
   if (!userRow || !verifyPassword(password, userRow.password_hash)) {
-    res.status(401).json({ error: 'Invalid email or password.' });
+    res.status(401).json({ error: 'Wrong email or password.' });
     return;
   }
 

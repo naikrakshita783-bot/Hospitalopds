@@ -1,16 +1,16 @@
 import React, { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { Building2, LogIn, ArrowLeft } from 'lucide-react';
+import { Building2, LogIn, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { roleHomePath } from '../types/hms';
 import { FormError, inputClass } from '../components/ui/Common';
 
 const DEMO_ACCOUNTS = [
-  { role: 'Admin', email: 'admin@citycare.com', pass: 'Admin@123', desc: 'Full hospital control' },
-  { role: 'Doctor', email: 'doctor@citycare.com', pass: 'Doctor@123', desc: 'Dr. Rajesh Sharma · Cardiology' },
-  { role: 'Receptionist', email: 'reception@citycare.com', pass: 'Recept@123', desc: 'Tokens, booking & billing' },
-  { role: 'Patient', email: 'patient@citycare.com', pass: 'Patient@123', desc: 'Aarav Patel · CC-1001' },
+  { role: 'Admin', email: 'admin@citycare.com', pass: 'admin123', desc: 'Full hospital control' },
+  { role: 'Doctor', email: 'doctor@citycare.com', pass: 'doctor123', desc: 'Dr. Rajesh Sharma · Cardiology' },
+  { role: 'Receptionist', email: 'reception@citycare.com', pass: 'reception123', desc: 'Tokens, booking & billing' },
+  { role: 'Patient', email: 'patient@citycare.com', pass: 'patient123', desc: 'Aarav Patel · CC-1001' },
 ];
 
 export function LoginPage() {
@@ -21,6 +21,7 @@ export function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [selectedDemo, setSelectedDemo] = useState<string | null>(null);
   const [errors, setErrors] = useState<{ email?: string; password?: string; form?: string }>({});
   const [submitting, setSubmitting] = useState(false);
 
@@ -49,7 +50,7 @@ export function LoginPage() {
         navigate(roleHomePath(user.role), { replace: true });
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Login failed.';
+      const msg = err instanceof Error ? err.message : 'Wrong email or password.';
       setErrors({ form: msg });
       showError(msg);
     } finally {
@@ -60,6 +61,7 @@ export function LoginPage() {
   const fillDemo = (demoEmail: string, demoPass: string) => {
     setEmail(demoEmail);
     setPassword(demoPass);
+    setSelectedDemo(demoEmail);
     setErrors({});
   };
 
@@ -99,9 +101,13 @@ export function LoginPage() {
                 </label>
                 <input
                   id="login-email"
+                  name="email"
                   type="email"
                   value={email}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+                    setSelectedDemo(null);
+                  }}
                   placeholder="you@citycare.com"
                   className={inputClass}
                   autoComplete="email"
@@ -115,9 +121,13 @@ export function LoginPage() {
                 </label>
                 <input
                   id="login-password"
+                  name="password"
                   type="password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    setPassword(e.target.value);
+                    setSelectedDemo(null);
+                  }}
                   placeholder="Enter your password"
                   className={inputClass}
                   autoComplete="current-password"
@@ -150,28 +160,43 @@ export function LoginPage() {
           <div className="lg:col-span-6 bg-white border border-slate-200 rounded-2xl p-7">
             <h2 className="text-lg font-bold text-slate-900 font-display">Demo Accounts</h2>
             <p className="mt-1 text-sm text-slate-600">
-              Click any account below to fill the login form and test that role dashboard.
+              Click any card below to auto-fill the login fields, then press Sign In.
             </p>
 
             <div className="mt-5 space-y-3">
-              {DEMO_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.email}
-                  type="button"
-                  onClick={() => fillDemo(acc.email, acc.pass)}
-                  className="w-full text-left p-4 rounded-xl border border-slate-200 hover:border-[#0B4F8C] hover:bg-sky-50/40 transition-colors cursor-pointer"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-sm font-bold text-slate-900 font-display">{acc.role}</span>
-                    <span className="text-xs font-medium text-[#0B4F8C]">Click to fill</span>
-                  </div>
-                  <p className="text-xs text-slate-500 mt-0.5">{acc.desc}</p>
-                  <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs font-mono text-slate-700">
-                    <span>Email: {acc.email}</span>
-                    <span>Pass: {acc.pass}</span>
-                  </div>
-                </button>
-              ))}
+              {DEMO_ACCOUNTS.map((acc) => {
+                const isSelected = selectedDemo === acc.email;
+                return (
+                  <button
+                    key={acc.email}
+                    type="button"
+                    onClick={() => fillDemo(acc.email, acc.pass)}
+                    aria-pressed={isSelected}
+                    className={`w-full text-left p-4 rounded-xl border transition-all cursor-pointer select-none focus:outline-none focus-visible:ring-2 focus-visible:ring-[#0B4F8C] active:scale-[0.99] ${
+                      isSelected
+                        ? 'border-[#0B4F8C] bg-sky-50 shadow-sm'
+                        : 'border-slate-200 bg-white hover:border-[#0B4F8C] hover:bg-sky-50/60 hover:shadow-sm'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-sm font-bold text-slate-900 font-display">{acc.role}</span>
+                      {isSelected ? (
+                        <span className="inline-flex items-center gap-1 text-xs font-semibold text-[#0F766E]">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          Filled
+                        </span>
+                      ) : (
+                        <span className="text-xs font-semibold text-[#0B4F8C]">Click to fill</span>
+                      )}
+                    </div>
+                    <p className="text-xs text-slate-500 mt-0.5">{acc.desc}</p>
+                    <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs font-mono text-slate-700">
+                      <span>Email: {acc.email}</span>
+                      <span>Pass: {acc.pass}</span>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>

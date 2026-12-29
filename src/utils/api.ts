@@ -1,5 +1,9 @@
 let inMemoryToken: string | null = null;
 
+// Uses same-origin /api/* on Vercel & AI Studio preview.
+// If connecting a separate backend host, set VITE_API_BASE_URL in deployment environment variables.
+const API_BASE = String(import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+
 export function setAuthToken(token: string | null): void {
   inMemoryToken = token;
 }
@@ -13,7 +17,7 @@ export class ApiError extends Error {
 }
 
 export async function apiRequest<T = unknown>(
-  url: string,
+  path: string,
   options: RequestInit = {}
 ): Promise<T> {
   const headers: Record<string, string> = {
@@ -28,7 +32,11 @@ export async function apiRequest<T = unknown>(
     headers['Authorization'] = `Bearer ${inMemoryToken}`;
   }
 
-  const res = await fetch(url, {
+  const targetUrl = path.startsWith('http://') || path.startsWith('https://')
+    ? path
+    : `${API_BASE}${path}`;
+
+  const res = await fetch(targetUrl, {
     ...options,
     headers,
     credentials: 'include',
@@ -45,6 +53,10 @@ export async function apiRequest<T = unknown>(
     const errMsg =
       data && typeof data === 'object' && 'error' in data && typeof (data as { error: unknown }).error === 'string'
         ? (data as { error: string }).error
+        : res.status === 404
+        ? 'Login service could not be reached. Please redeploy with the updated API configuration.'
+        : res.status === 401
+        ? 'Wrong email or password.'
         : `Request failed with status ${res.status}.`;
     throw new ApiError(errMsg, res.status);
   }
